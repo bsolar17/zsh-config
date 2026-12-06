@@ -77,6 +77,19 @@ upgrade-all() {
         ' +qa
     }
 
+    # Rebuild treesitter parsers whose revision lags the one nvim-treesitter
+    # pins. Lazy's `build = ":TSUpdate"` runs asynchronously and can be cut off
+    # when the headless sync exits, leaving old parsers behind new queries.
+    _upgrade-all-treesitter() {
+        nvim --headless -c 'lua
+            local ok, result = require("nvim-treesitter").update():pwait(900000)
+            if not ok or not result then
+              print(("treesitter update failed: %s"):format(tostring(result)))
+              vim.cmd("cquit 1")
+            end
+        ' +qa
+    }
+
     _upgrade-all-claude() {
         claude plugin marketplace update || return 1
         local id rc=0
@@ -130,9 +143,10 @@ upgrade-all() {
     _upgrade-all-step claude '_upgrade-all-lombok' 'claude: jdtls lombok patch'
     _upgrade-all-step antidote 'antidote update'
     _upgrade-all-step nvim 'nvim --headless "+Lazy! sync" +qa' 'nvim: lazy sync'
+    _upgrade-all-step nvim '_upgrade-all-treesitter' 'nvim: treesitter update'
     _upgrade-all-step nvim '_upgrade-all-mason' 'nvim: mason update'
 
-    unfunction _upgrade-all-step _upgrade-all-git _upgrade-all-mason _upgrade-all-claude _upgrade-all-lombok
+    unfunction _upgrade-all-step _upgrade-all-git _upgrade-all-mason _upgrade-all-treesitter _upgrade-all-claude _upgrade-all-lombok
 
     if (( $#failed )); then
         print -P "%F{red}Failed:%f $failed"
